@@ -1,8 +1,31 @@
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const isSmallScreen = window.innerWidth < 768;
+
+// ===== SMOOTH SCROLL (Lenis) =====
+// Falls back to native CSS smooth scroll if the CDN script fails to load.
+let lenis = null;
+if (window.Lenis && !prefersReducedMotion) {
+    lenis = new Lenis({ lerp: 0.1 });
+    const raf = (time) => { lenis.raf(time); requestAnimationFrame(raf); };
+    requestAnimationFrame(raf);
+
+    // In-page links: let Lenis animate (native hash jumps fight it). 80px = fixed navbar.
+    document.querySelectorAll('a[href^="#"]').forEach(link => {
+        link.addEventListener('click', (e) => {
+            const target = document.querySelector(link.getAttribute('href'));
+            if (!target) return;
+            e.preventDefault();
+            lenis.scrollTo(target, { offset: -80 });
+        });
+    });
+}
+
 // ===== PARTICLES.JS CONFIGURATION =====
-particlesJS('particles-js', {
+if (!prefersReducedMotion) particlesJS('particles-js', {
     particles: {
         number: {
-            value: 80,
+            value: isSmallScreen ? 25 : 45,
             density: {
                 enable: true,
                 value_area: 800
@@ -40,7 +63,7 @@ particlesJS('particles-js', {
         },
         line_linked: {
             enable: true,
-            distance: 150,
+            distance: 140,
             color: '#00ff88',
             opacity: 0.4,
             width: 1
@@ -99,51 +122,47 @@ particlesJS('particles-js', {
             }
         }
     },
-    retina_detect: true
+    retina_detect: false // retina doubles canvas pixels; not worth the frame cost
 });
 
 // ===== CUSTOM CURSOR =====
+// Moved with transform in one rAF loop (no layout work); follower eases behind.
 const cursor = document.querySelector('.cursor');
 const cursorFollower = document.querySelector('.cursor-follower');
 
-document.addEventListener('mousemove', (e) => {
-    cursor.style.left = e.clientX + 'px';
-    cursor.style.top = e.clientY + 'px';
-    
-    setTimeout(() => {
-        cursorFollower.style.left = e.clientX + 'px';
-        cursorFollower.style.top = e.clientY + 'px';
-    }, 100);
-});
+if (finePointer) {
+    document.body.classList.add('has-custom-cursor');
+    let mouseX = -100, mouseY = -100, followX = -100, followY = -100;
+    let cursorScale = 1, followerScale = 1;
 
-// Cursor hover effect on links and buttons
-const hoverElements = document.querySelectorAll('a, button, .btn');
-hoverElements.forEach(el => {
-    el.addEventListener('mouseenter', () => {
-        cursor.style.transform = 'scale(2)';
-        cursorFollower.style.transform = 'scale(1.5)';
+    document.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+    }, { passive: true });
+
+    const renderCursor = () => {
+        followX += (mouseX - followX) * 0.18;
+        followY += (mouseY - followY) * 0.18;
+        cursor.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%) scale(${cursorScale})`;
+        cursorFollower.style.transform = `translate3d(${followX}px, ${followY}px, 0) translate(-50%, -50%) scale(${followerScale})`;
+        requestAnimationFrame(renderCursor);
+    };
+    requestAnimationFrame(renderCursor);
+
+    document.querySelectorAll('a, button, .btn').forEach(el => {
+        el.addEventListener('mouseenter', () => { cursorScale = 2; followerScale = 1.5; });
+        el.addEventListener('mouseleave', () => { cursorScale = 1; followerScale = 1; });
     });
-    
-    el.addEventListener('mouseleave', () => {
-        cursor.style.transform = 'scale(1)';
-        cursorFollower.style.transform = 'scale(1)';
-    });
-});
+} else {
+    cursor.remove();
+    cursorFollower.remove();
+}
 
 // ===== NAVIGATION =====
 const navbar = document.querySelector('.navbar');
 const hamburger = document.querySelector('.hamburger');
 const navMenu = document.querySelector('.nav-menu');
 const navLinks = document.querySelectorAll('.nav-link');
-
-// Navbar scroll effect
-window.addEventListener('scroll', () => {
-    if (window.scrollY > 100) {
-        navbar.classList.add('scrolled');
-    } else {
-        navbar.classList.remove('scrolled');
-    }
-});
 
 // Mobile menu toggle
 hamburger.addEventListener('click', () => {
@@ -159,28 +178,13 @@ navLinks.forEach(link => {
     });
 });
 
-// Smooth scroll with offset for fixed navbar
-navLinks.forEach(link => {
-    link.addEventListener('click', (e) => {
-        e.preventDefault();
-        const targetId = link.getAttribute('href');
-        const targetSection = document.querySelector(targetId);
-        const offsetTop = targetSection.offsetTop - 80;
-        
-        window.scrollTo({
-            top: offsetTop,
-            behavior: 'smooth'
-        });
-    });
-});
-
 // ===== TYPING ANIMATION =====
 const roles = [
-    'Web Developer',
-    'IT Student',
-    'Full Stack Enthusiast',
-    'Problem Solver',
-    'Tech Explorer'
+    'Developer',
+    'IT Engineering Student',
+    'Hackathon Builder',
+    'Visual Thinker',
+    'Artist'
 ];
 
 let roleIndex = 0;
@@ -222,23 +226,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ===== COUNTER ANIMATION =====
 const counters = document.querySelectorAll('.counter');
-const speed = 200;
-
 const observerOptions = {
     threshold: 0.5
 };
 
 const animateCounter = (counter) => {
     const target = +counter.getAttribute('data-target');
-    const count = +counter.innerText;
-    const increment = target / speed;
-    
-    if (count < target) {
-        counter.innerText = Math.ceil(count + increment);
-        setTimeout(() => animateCounter(counter), 1);
-    } else {
-        counter.innerText = target + '+';
-    }
+    const duration = 1200;
+    const start = performance.now();
+    const step = (now) => {
+        const t = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        counter.textContent = t < 1 ? Math.round(target * eased) : target + '+';
+        if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
 };
 
 const counterObserver = new IntersectionObserver((entries) => {
@@ -273,7 +275,8 @@ skillProgressBars.forEach(bar => {
 
 // ===== AOS (Animate On Scroll) INITIALIZATION =====
 AOS.init({
-    duration: 1000,
+    disable: prefersReducedMotion,
+    duration: 700,
     once: true,
     offset: 100,
     easing: 'ease-out-cubic'
@@ -291,62 +294,62 @@ glitchElements.forEach(el => {
     });
 });
 
-// ===== PARALLAX EFFECT =====
+// ===== SCROLL EFFECTS (one rAF-throttled listener) =====
+const floatingShapes = document.querySelector('.floating-shapes');
+const backToTopBtn = document.querySelector('.back-to-top');
+let scrollTicking = false;
+
+const onScrollFrame = () => {
+    const y = window.scrollY;
+    navbar.classList.toggle('scrolled', y > 100);
+    backToTopBtn.classList.toggle('visible', y > 500);
+    if (floatingShapes && !prefersReducedMotion && y < window.innerHeight * 1.5) {
+        floatingShapes.style.transform = `translate3d(0, ${y * 0.5}px, 0)`;
+    }
+    scrollTicking = false;
+};
+
 window.addEventListener('scroll', () => {
-    const scrolled = window.pageYOffset;
-    const parallaxElements = document.querySelectorAll('.floating-shapes');
-    
-    parallaxElements.forEach(el => {
-        const speed = 0.5;
-        el.style.transform = `translateY(${scrolled * speed}px)`;
-    });
+    if (!scrollTicking) {
+        scrollTicking = true;
+        requestAnimationFrame(onScrollFrame);
+    }
+}, { passive: true });
+onScrollFrame();
+
+backToTopBtn.addEventListener('click', () => {
+    if (lenis) lenis.scrollTo(0);
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-// ===== PROJECT CARDS 3D TILT EFFECT =====
-const projectCards = document.querySelectorAll('.project-card');
+// ===== 3D TILT EFFECT (project + skill cards) =====
+const addTilt = (cards, strength, extra) => {
+    cards.forEach(card => {
+        let rect = null, frame = 0;
+        card.addEventListener('mouseenter', () => { rect = card.getBoundingClientRect(); });
+        card.addEventListener('mousemove', (e) => {
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                if (!rect) rect = card.getBoundingClientRect();
+                const rotateX = (e.clientY - rect.top - rect.height / 2) / strength;
+                const rotateY = (rect.width / 2 - (e.clientX - rect.left)) / strength;
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) ${extra}`;
+            });
+        });
+        card.addEventListener('mouseleave', () => {
+            cancelAnimationFrame(frame);
+            frame = 0;
+            rect = null;
+            card.style.transform = '';
+        });
+    });
+};
 
-projectCards.forEach(card => {
-    card.addEventListener('mousemove', (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-        
-        const rotateX = (y - centerY) / 10;
-        const rotateY = (centerX - x) / 10;
-        
-        card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-10px)`;
-    });
-    
-    card.addEventListener('mouseleave', () => {
-        card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) translateY(0)';
-    });
-});
-
-// ===== SKILL CARDS 3D TILT EFFECT =====
-const skillCards = document.querySelectorAll('.skill-card');
-
-skillCards.forEach(card => {
-    card.addEventListener('mousemove', (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-        
-        const rotateX = (y - centerY) / 8;
-        const rotateY = (centerX - x) / 8;
-        
-        card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.05) translateY(-10px)`;
-    });
-    
-    card.addEventListener('mouseleave', () => {
-        card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) scale(1) translateY(0)';
-    });
-});
+if (finePointer && !prefersReducedMotion) {
+    addTilt(document.querySelectorAll('.project-card'), 20, 'translateY(-8px)');
+    addTilt(document.querySelectorAll('.skill-card'), 12, 'scale(1.04) translateY(-8px)');
+}
 
 // ===== SCROLL REVEAL ANIMATIONS =====
 const revealElements = document.querySelectorAll('.hero-title, .hero-subtitle, .hero-description, .hero-buttons, .social-links');
@@ -363,66 +366,12 @@ const revealObserver = new IntersectionObserver((entries) => {
     });
 }, { threshold: 0.1 });
 
-revealElements.forEach(el => {
+if (!prefersReducedMotion) revealElements.forEach(el => {
     el.style.opacity = '0';
-    el.style.transform = 'translateY(50px)';
-    el.style.transition = 'all 0.8s ease';
+    el.style.transform = 'translateY(40px)';
+    el.style.transition = 'opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1)';
     revealObserver.observe(el);
 });
-
-// ===== MATRIX RAIN EFFECT (Optional - can be added to hero) =====
-function createMatrixRain() {
-    const canvas = document.createElement('canvas');
-    canvas.style.position = 'fixed';
-    canvas.style.top = '0';
-    canvas.style.left = '0';
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.zIndex = '-2';
-    canvas.style.opacity = '0.1';
-    document.body.appendChild(canvas);
-    
-    const ctx = canvas.getContext('2d');
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    
-    const letters = '01';
-    const fontSize = 14;
-    const columns = canvas.width / fontSize;
-    const drops = [];
-    
-    for (let i = 0; i < columns; i++) {
-        drops[i] = 1;
-    }
-    
-    function draw() {
-        ctx.fillStyle = 'rgba(5, 8, 22, 0.05)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
-        ctx.fillStyle = '#00ff88';
-        ctx.font = fontSize + 'px monospace';
-        
-        for (let i = 0; i < drops.length; i++) {
-            const text = letters[Math.floor(Math.random() * letters.length)];
-            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-            
-            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-                drops[i] = 0;
-            }
-            drops[i]++;
-        }
-    }
-    
-    setInterval(draw, 33);
-    
-    window.addEventListener('resize', () => {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-    });
-}
-
-// Uncomment to enable matrix rain effect
-// createMatrixRain();
 
 // ===== EASTER EGG: KONAMI CODE =====
 let konamiCode = [];
@@ -477,150 +426,19 @@ function activateEasterEgg() {
     }, 500);
 }
 
-// ===== DYNAMIC BACKGROUND GRADIENT =====
-let gradientAngle = 0;
-
-function animateGradient() {
-    gradientAngle = (gradientAngle + 0.5) % 360;
-    const particles = document.getElementById('particles-js');
-    if (particles) {
-        particles.style.background = `
-            radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%),
-            linear-gradient(${gradientAngle}deg, rgba(0, 255, 136, 0.05), rgba(0, 102, 255, 0.05))
-        `;
-    }
-    requestAnimationFrame(animateGradient);
-}
-
-animateGradient();
-
-// ===== PRELOADER =====
-window.addEventListener('load', () => {
-    const preloader = document.createElement('div');
-    preloader.className = 'preloader';
-    preloader.innerHTML = `
-        <div class="loader">
-            <div class="spinner"></div>
-            <p>Loading Portfolio...</p>
-        </div>
-    `;
-    
-    const style = document.createElement('style');
-    style.innerHTML = `
-        .preloader {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: var(--bg-darker);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 99999;
-            transition: opacity 0.5s ease;
-        }
-        .loader {
-            text-align: center;
-        }
-        .spinner {
-            width: 50px;
-            height: 50px;
-            border: 3px solid rgba(0, 255, 136, 0.3);
-            border-top: 3px solid var(--primary-color);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 1rem;
-        }
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        .loader p {
-            color: var(--primary-color);
-            font-family: var(--font-tech);
-        }
-    `;
-    
-    document.head.appendChild(style);
-    document.body.prepend(preloader);
-    
-    setTimeout(() => {
-        preloader.style.opacity = '0';
-        setTimeout(() => {
-            preloader.remove();
-        }, 500);
-    }, 1500);
-});
-
-// ===== BACK TO TOP BUTTON =====
-const backToTopBtn = document.querySelector('.back-to-top');
-
-window.addEventListener('scroll', () => {
-    if (window.pageYOffset > 500) {
-        backToTopBtn.classList.add('visible');
-    } else {
-        backToTopBtn.classList.remove('visible');
-    }
-});
-
-backToTopBtn.addEventListener('click', () => {
-    window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-    });
-});
-
 // ===== CONTACT FORM =====
 const contactForm = document.querySelector('.contact-form');
 const formStatus = document.querySelector('.form-status');
 
-contactForm.addEventListener('submit', async (e) => {
+// No backend: open the visitor's mail app with the message pre-filled.
+contactForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    
-    const formData = {
-        name: contactForm.querySelector('input[type="text"]').value,
-        email: contactForm.querySelector('input[type="email"]').value,
-        subject: contactForm.querySelectorAll('input[type="text"]')[1].value,
-        message: contactForm.querySelector('textarea').value
-    };
-    
-    // Show loading state
-    const submitBtn = contactForm.querySelector('.submit-btn');
-    const originalText = submitBtn.textContent;
-    submitBtn.textContent = 'Sending...';
-    submitBtn.disabled = true;
-    
-    try {
-        // Using Formspree as example - replace with your actual form endpoint
-        // Alternative: Use EmailJS or your own backend
-        const response = await fetch('https://formspree.io/f/YOUR_FORM_ID', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(formData)
-        });
-        
-        if (response.ok) {
-            formStatus.className = 'form-status success';
-            formStatus.textContent = '✓ Message sent successfully! I\'ll get back to you soon.';
-            contactForm.reset();
-        } else {
-            throw new Error('Failed to send message');
-        }
-    } catch (error) {
-        formStatus.className = 'form-status error';
-        formStatus.textContent = '✗ Oops! Something went wrong. Please try again or email me directly.';
-    } finally {
-        submitBtn.textContent = originalText;
-        submitBtn.disabled = false;
-        
-        // Hide status message after 5 seconds
-        setTimeout(() => {
-            formStatus.style.display = 'none';
-        }, 5000);
-    }
+    const f = contactForm.elements;
+    const body = `${f.message.value}\n\n- ${f.name.value} (${f.email.value})`;
+    window.location.href = `mailto:ccchiragvaze@gmail.com?subject=${encodeURIComponent(f.subject.value)}&body=${encodeURIComponent(body)}`;
+    formStatus.className = 'form-status success';
+    formStatus.textContent = '✓ Opening your email app...';
+    contactForm.reset();
 });
 
 // ===== CONSOLE MESSAGE =====

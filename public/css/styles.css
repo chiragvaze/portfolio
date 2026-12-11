@@ -26,14 +26,25 @@
 
 html {
     scroll-behavior: smooth;
+    scroll-padding-top: 80px;
     overflow-x: hidden;
 }
+
+/* Lenis smooth scroll */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
 
 body {
     font-family: var(--font-primary);
     background-color: var(--bg-darker);
     color: var(--text-light);
     overflow-x: hidden;
+}
+
+body.has-custom-cursor,
+body.has-custom-cursor a,
+body.has-custom-cursor button {
     cursor: none;
 }
 
@@ -46,7 +57,9 @@ body {
     position: fixed;
     pointer-events: none;
     z-index: 9999;
-    transition: all 0.1s ease;
+    top: 0;
+    left: 0;
+    will-change: transform;
     mix-blend-mode: difference;
 }
 
@@ -58,7 +71,9 @@ body {
     position: fixed;
     pointer-events: none;
     z-index: 9998;
-    transition: all 0.3s ease;
+    top: 0;
+    left: 0;
+    will-change: transform;
     opacity: 0.5;
 }
 
@@ -1218,14 +1233,17 @@ section {
 
 /* ===== PROJECT IMAGES ===== */
 .project-img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.3s ease;
+    object-position: top center;
+    transition: transform 0.4s ease;
 }
 
 .project-card:hover .project-img {
-    transform: scale(1.1);
+    transform: scale(1.05);
 }
 
 /* ===== CONTACT FORM ===== */
@@ -1383,5 +1401,22 @@ section {
     
     .cert-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ===== SMOOTHNESS ===== */
+/* Tilt cards: quick transform transition so the 3D tilt follows the mouse instead of lagging. */
+.project-card,
+.skill-card {
+    transition: transform 0.2s ease-out, box-shadow 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+    will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }

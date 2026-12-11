@@ -18,11 +18,11 @@
     "interactive",
     "animations"
   ],
-  "author": "Chirag Vaze <chiragvaze.dev@gmail.com>",
+  "author": "Chirag Vaze <ccchiragvaze@gmail.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/chiragvaze/portfolio.git"
   },
-  "homepage": "https://chiragvaze.github.io/portfolio"
+  "homepage": "https://chiragvaze.in"
 }
